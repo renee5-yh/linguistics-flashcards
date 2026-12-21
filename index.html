@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>语言学术语卡</title>
+<meta name="description" content="A minimal flashcard app for memorizing linguistics terminology with spaced repetition (FSRS). One card per screen with the term, IPA, Chinese translation, definition and example; you rate recall from Again to Easy and the app schedules the next review. Settings tune daily new cards, review limits and target retention, and terms can be extracted from an uploaded paper. Similar to Anki-style vocabulary trainers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:ital,wght@0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#6b6a72,#9a9bb0);--line:light-dark(#e4e3ea,#262838);--soft:light-dark(#f5f5f8,#151726);--acc:light-dark(#1d2bd8,#8c96ff);--again:light-dark(#c8371e,#ff7a5e);--hard:light-dark(#8a6512,#e3b553);--good:light-dark(#1d2bd8,#8c96ff);--easy:light-dark(#0f7a55,#4fd1a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,"PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;max-width:1000px;margin:0 auto;padding:14px 16px;border-bottom:1px solid var(--line)}
+.brand{font:500 22px/1 Spectral,serif;margin-right:auto;white-space:nowrap}
+.brand i{color:var(--acc);font-style:italic}
+nav{display:flex;gap:2px;flex-wrap:wrap}
+nav a{padding:10px 12px;border-radius:8px;color:var(--mute);text-decoration:none;font-weight:500}
+nav a[aria-current]{color:var(--ink);background:var(--soft)}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 60px}
+section{display:none}section.on{display:block}
+h2{font:500 32px/1.1 Spectral,serif;margin:8px 0 18px}
+h3{font-size:17px;margin:28px 0 10px}
+.muted{color:var(--mute)}.small{font-size:13px}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:500}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0d0e18)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+/* study */
+.bar{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14px;color:var(--mute);margin-bottom:14px}
+.bar b{font-weight:600}.cn-new b{color:var(--acc)}.cn-lrn b{color:var(--again)}.cn-rev b{color:var(--easy)}
+.bar .sp{margin-left:auto}
+.cram{background:var(--soft);border-radius:10px;padding:10px 14px;font-size:14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#card{min-height:min(62vh,520px);border:1px solid var(--line);border-radius:18px;padding:clamp(22px,5vw,56px);display:flex;flex-direction:column;justify-content:center;cursor:pointer;user-select:text}
+.tag{font-size:13px;color:var(--mute);margin-bottom:18px}
+.term{font:500 clamp(34px,6vw,54px)/1.08 Spectral,serif;overflow-wrap:anywhere}
+.ipa{font:400 20px/1.4 "Charis SIL","Doulos SIL","Gentium Plus","Noto Sans",system-ui,sans-serif;color:var(--mute);margin-top:8px}
+.zh{font-size:22px;margin-top:6px}
+.prompt{font:400 clamp(20px,3vw,26px)/1.45 Spectral,serif}
+.back{margin-top:26px;padding-top:22px;border-top:1px solid var(--line);display:grid;gap:12px;max-width:68ch}
+.back .def{font-size:18px}
+.back .ex{font:italic 400 18px/1.5 Spectral,serif;color:var(--mute)}
+.back .ex::before{content:"例  ";font-style:normal;font-family:Inter,sans-serif;font-size:13px;color:var(--acc)}
+.hint{margin-top:auto;padding-top:28px;font-size:13px;color:var(--mute)}
+#rate{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+#rate button{min-height:58px;border-radius:12px;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;line-height:1.2;padding:6px}
+#rate button span{font-size:12px;color:var(--mute)}
+#rate .g1{color:var(--again)}#rate .g2{color:var(--hard)}#rate .g3{color:var(--good)}#rate .g4{color:var(--easy)}
+#rate button:hover{background:var(--soft)}
+#show{width:100%;margin-top:14px;min-height:58px;font-size:17px}
+.done{text-align:center;padding:60px 10px}
+.done .term{font-size:40px}
+kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+/* overview */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{border-top:2px solid var(--ink);padding-top:8px}
+.kpi b{display:block;font:500 44px/1.05 Spectral,serif}
+.kpi:first-child{border-color:var(--acc)}.kpi:first-child b{color:var(--acc)}
+.bars{display:grid;gap:8px}
+.br{display:grid;grid-template-columns:8.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px}
+.track{height:14px;background:var(--soft);border-radius:7px;overflow:hidden;display:flex}
+.track i{display:block;height:100%}
+.f1{background:var(--acc)}.f2{background:color-mix(in srgb,var(--acc) 30%,transparent)}
+.cols{display:flex;align-items:flex-end;gap:4px;height:110px;border-bottom:1px solid var(--line)}
+.cols div{flex:1;background:var(--acc);border-radius:3px 3px 0 0;min-height:2px}
+.cols div.z{background:var(--line)}
+.colx{display:flex;gap:4px;font-size:12px;color:var(--mute)}.colx span{flex:1;text-align:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 40px}
+.legend{font-size:13px;color:var(--mute);display:flex;gap:14px;margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+/* deck */
+.filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:12px}
+@media(max-width:600px){.filters{grid-template-columns:1fr 1fr}.filters input{grid-column:1/-1}}
+input[type=text],input[type=search],select,textarea{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+textarea{min-height:120px;resize:vertical}
+details.it{border-bottom:1px solid var(--line)}
+details.it summary{list-style:none;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:10px;padding:12px 4px;cursor:pointer;align-items:baseline}
+details.it summary::-webkit-details-marker{display:none}
+details.it summary b{font:500 19px Spectral,serif}
+.st{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.st.lrn{color:var(--again)}.st.rev{color:var(--easy)}.st.off{text-decoration:line-through}
+.det{padding:0 4px 16px;display:grid;gap:6px;font-size:15px}
+.det .row{margin-top:6px}
+.det .btn{min-height:38px;font-size:14px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin:12px 0}
+.form label,.prefs label.f{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.add{border:1px solid var(--line);border-radius:12px;padding:4px 16px;margin-bottom:18px}
+.add summary{padding:10px 0;cursor:pointer;font-weight:500}
+/* import */
+.drop{border:1.5px dashed var(--line);border-radius:16px;padding:28px 18px;text-align:center;display:grid;gap:10px;place-items:center}
+.drop.over{border-color:var(--acc);background:var(--soft)}
+#prog{font-size:14px;color:var(--mute);min-height:22px;margin:10px 0}
+.res{display:grid;gap:0}
+.res label{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.res input{width:20px;height:20px;margin-top:4px}
+.res b{font:500 18px Spectral,serif}
+/* prefs */
+.prefs{display:grid;gap:22px;max-width:640px}
+.prefs .grp{display:grid;gap:14px}
+.rng{display:grid;grid-template-columns:minmax(0,1fr) 4.5em;gap:12px;align-items:center}
+.rng output{font-weight:600;text-align:right}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid var(--line)}
+.sw input{width:22px;height:22px;accent-color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:14px;cursor:pointer;min-height:38px}
+.chips input{accent-color:var(--acc)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.seg button.on{border-color:var(--acc);color:var(--acc);font-weight:600}
+.note{font-size:13px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;place-items:center;padding:16px}
+.modal.on{display:grid}
+.modal div{background:var(--bg);border-radius:14px;padding:22px;max-width:380px;display:grid;gap:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">术语卡 <i>/ˈtɜːmz/</i></div>
+  <nav id="nav">
+    <a href="#study">学习</a><a href="#overview">概览</a><a href="#deck">词库</a><a href="#import">文献导入</a><a href="#prefs">设置</a>
+  </nav>
+</header>
+<main>
+  <section id="v-study">
+    <div class="bar" id="bar"></div>
+    <div id="cramBox"></div>
+    <div id="stage"></div>
+  </section>
+
+  <section id="v-overview">
+    <h2 id="ovTitle">学习概览</h2>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2">
+      <div><h3>未来 7 天复习量</h3><div class="cols" id="fc"></div><div class="colx" id="fcx"></div></div>
+      <div><h3>最近 14 天学习量</h3><div class="cols" id="hist"></div><div class="colx" id="histx"></div></div>
+    </div>
+    <h3>各分支掌握度</h3>
+    <div class="bars" id="branchBars"></div>
+    <div class="legend"><span><i class="f1"></i>已掌握（记忆稳定 ≥ 21 天）</span><span><i class="f2"></i>学习中</span></div>
+    <h3>最容易忘的术语</h3>
+    <div id="hard" class="muted small"></div>
+  </section>
+
+  <section id="v-deck">
+    <h2>词库</h2>
+    <details class="add" id="addBox"><summary>手动添加术语</summary>
+      <form id="addForm" class="form">
+        <label>英文术语<input type="text" id="a-term" required></label>
+        <label>中文<input type="text" id="a-zh"></label>
+        <label>音标<input type="text" id="a-ipa" placeholder="如 ˈfəʊniːm"></label>
+        <label>分支<select id="a-br"></select></label>
+        <label>英文释义<textarea id="a-def"></textarea></label>
+        <label>中文释义<textarea id="a-defZh"></textarea></label>
+        <label>例句 / 例子<input type="text" id="a-ex"></label>
+        <div class="row" style="align-self:end"><button class="btn pri" type="submit">添加</button></div>
+      </form>
+    </details>
+    <div class="filters">
+      <input type="search" id="q" placeholder="搜索术语、中文或释义" aria-label="搜索">
+      <select id="fBr" aria-label="分支"></select>
+      <select id="fSt" aria-label="状态"><option value="">全部状态</option><option value="new">未学</option><option value="lrn">学习中</option><option value="rev">复习中</option><option value="off">已停学</option><option value="mine">我添加的</option></select>
+    </div>
+    <div class="note" id="deckCount"></div>
+    <div id="deckList"></div>
+  </section>
+
+  <section id="v-import">
+    <h2>从文献提取术语</h2>
+    <p class="muted" style="max-width:62ch">上传论文或讲义（PDF、Word、TXT、Markdown），或直接粘贴文字。Claude 会挑出其中的语言学术语（需要在设置里填入你自己的 Anthropic API key，费用从你的账户扣），并补上中文、音标、释义和例句，你勾选后加入词库。</p>
+    <div class="drop" id="drop">
+      <div>把文件拖到这里，或</div>
+      <label class="btn pri" style="display:inline-flex;align-items:center">选择文件<input type="file" id="file" accept=".pdf,.docx,.txt,.md,text/plain" hidden></label>
+      <div class="note" id="fileName">支持 .pdf .docx .txt .md</div>
+    </div>
+    <h3>或粘贴文字</h3>
+    <textarea id="paste" placeholder="粘贴一段文献内容……"></textarea>
+    <div class="row" style="margin-top:12px">
+      <label class="muted small">最多提取 <select id="maxN" style="width:auto;display:inline-block"><option>10</option><option selected>20</option><option>40</option><option>60</option></select> 个</label>
+      <button class="btn pri" id="go">提取术语</button>
+    </div>
+    <div id="prog"></div>
+    <div id="results"></div>
+  </section>
+
+  <section id="v-prefs">
+    <h2>设置</h2>
+    <div class="prefs">
+      <div class="grp">
+        <h3 style="margin:0">学习强度</h3>
+        <div class="seg" id="presets">
+          <button data-p="easy">轻松</button><button data-p="std">标准</button><button data-p="sprint">冲刺</button>
+        </div>
+        <label class="f">每天新卡数<div class="rng"><input type="range" id="newPerDay" min="0" max="60" step="1"><output id="o-newPerDay"></output></div></label>
+        <label class="f">每天复习上限<div class="rng"><input type="range" id="maxReviews" min="20" max="500" step="10"><output id="o-maxReviews"></output></div></label>
+        <label class="f">目标记忆率<div class="rng"><input type="range" id="retention" min="0.75" max="0.97" step="0.01"><output id="o-retention"></output></div></label>
+        <div class="note">记忆率越高，复习越频繁、越累，但忘得越少。日常 85–90%，考前冲刺 93–95%。</div>
+        <label class="f">最长复习间隔（天）<div class="rng"><input type="range" id="maxIvl" min="30" max="1095" step="5"><output id="o-maxIvl"></output></div></label>
+        <label class="f">考前模式每轮卡数<div class="rng"><input type="range" id="cramSize" min="10" max="100" step="5"><output id="o-cramSize"></output></div></label>
+      </div>
+      <div class="grp">
+        <h3 style="margin:0">卡片内容</h3>
+        <label class="sw">中英双语（中文译名和中文释义）<input type="checkbox" id="showZh"></label>
+        <label class="sw">音标<input type="checkbox" id="showIPA"></label>
+        <label class="sw">例句 / 例子<input type="checkbox" id="showEx"></label>
+        <label class="f">卡片正面<select id="direction"><option value="en">英文术语 → 想释义</option><option value="zh">中文译名 → 想英文术语</option><option value="def">释义 → 想术语</option></select></label>
+        <label class="f">出卡顺序<select id="order"><option value="mixed">新卡和复习穿插</option><option value="reviewFirst">先复习再学新卡</option><option value="newFirst">先学新卡</option></select></label>
+      </div>
+      <div class="grp">
+        <h3 style="margin:0">学习范围</h3>
+        <div class="note">不勾选任何分支 = 全部学习</div>
+        <div class="chips" id="brChips"></div>
+      </div>
+      <div class="grp">
+        <h3 style="margin:0">文献提取</h3>
+        <label class="f">Anthropic API key<input type="password" id="apikey" autocomplete="off" placeholder="sk-ant-…" style="width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px"></label>
+        <div class="note">只保存在这个浏览器里，直接发给 Anthropic，不经过别的服务器，也不会写进备份。在 console.anthropic.com 创建。不用文献提取可以不填。</div>
+      </div>
+      <div class="grp">
+        <h3 style="margin:0">数据</h3>
+        <div class="note" id="syncNote"></div>
+        <div class="row"><button class="btn" id="dlBk">下载备份</button><button class="btn" id="copyBk">复制备份</button><label class="btn" style="display:inline-flex;align-items:center">从文件恢复<input type="file" id="upBk" accept=".json,application/json" hidden></label><button class="btn" id="resetAll">清空学习进度</button></div>
+        <textarea id="restoreTxt" placeholder="把备份内容粘贴到这里，再点「恢复」"></textarea>
+        <div class="row"><button class="btn" id="restore">恢复</button></div>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div><div id="mText"></div><div class="row"><button class="btn pri" id="mOk">确定</button><button class="btn" id="mNo">取消</button></div></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAY=864e5, MIN=6e4;
+
+/* ---------- branches & built-in terms ---------- */
+const BR={phon:['语音学','Phonetics'],phonol:['音系学','Phonology'],morph:['形态学','Morphology'],syn:['句法学','Syntax'],sem:['语义学','Semantics'],prag:['语用学','Pragmatics'],socio:['社会语言学','Sociolinguistics'],psych:['心理语言学','Psycholinguistics'],hist:['历史语言学','Historical linguistics'],acq:['语言习得','Language acquisition'],other:['其他','Other']};
+// [term, ipa, zh, branch, definition, 中文释义, example]
+const RAW=[
+['articulatory phonetics','ɑːˈtɪkjələtəri fəˈnetɪks','发音语音学','phon','The study of how speech sounds are produced by the vocal organs.','研究发音器官如何产生语音的语音学分支。','Describing [p] as a voiceless bilabial plosive.'],
+['place of articulation','ˈpleɪs əv ɑːˌtɪkjʊˈleɪʃn','发音部位','phon','The point in the vocal tract where the airflow is obstructed in producing a consonant.','发辅音时声道中气流受阻的位置。','[t] and [d] are both alveolar; [k] and [g] are velar.'],
+['manner of articulation','ˈmænər əv ɑːˌtɪkjʊˈleɪʃn','发音方法','phon','How the airflow is obstructed or modified when a consonant is produced, e.g. stop, fricative, nasal.','发辅音时气流受阻或被调节的方式，如塞音、擦音、鼻音。','[s] is a fricative, [m] is a nasal, [p] is a stop.'],
+['voicing','ˈvɔɪsɪŋ','清浊（带声）','phon','Vibration of the vocal folds during the production of a sound.','发音时声带是否振动。','[z] in "zip" is voiced; [s] in "sip" is voiceless.'],
+['aspiration','ˌæspəˈreɪʃn','送气','phon','A puff of breath that follows the release of a stop consonant.','塞音除阻后伴随的一股较强气流。','English "pin" [pʰɪn] vs. "spin" [spɪn]; Mandarin 怕 [pʰ] vs. 爸 [p].'],
+['formant','ˈfɔːmənt','共振峰','phon','A concentration of acoustic energy at a resonant frequency of the vocal tract; F1 and F2 largely identify vowels.','声道共振形成的能量集中频带，F1 和 F2 基本决定元音音色。','[i] has a low F1 and a high F2.'],
+['fricative','ˈfrɪkətɪv','擦音','phon','A consonant made by forcing air through a narrow channel, producing turbulent noise.','气流通过狭窄通道产生摩擦噪音的辅音。','[f], [s], [ʃ], and Mandarin x [ɕ].'],
+['diphthong','ˈdɪfθɒŋ','双元音','phon','A vowel whose quality glides from one position to another within a single syllable.','同一音节内音质由一个元音滑向另一个元音的元音。','The vowel in "price" [aɪ]; Mandarin 爱 [ai].'],
+['phoneme','ˈfəʊniːm','音位','phonol','The smallest unit of sound that can distinguish meaning in a language.','某一语言中能区别意义的最小语音单位。','/p/ and /b/ are distinct phonemes in English: "pat" vs. "bat".'],
+['allophone','ˈæləfəʊn','音位变体','phonol','A predictable phonetic variant of a phoneme that does not change meaning.','同一音位在不同环境中的可预测语音变体，不区别意义。','[pʰ] in "pin" and [p] in "spin" are allophones of /p/.'],
+['minimal pair','ˌmɪnɪml ˈpeə','最小对立对','phonol','Two words that differ in only one sound and have different meanings.','只有一个音不同且意义不同的一对词。','"ship" / "sheep"; 妈 mā / 马 mǎ.'],
+['complementary distribution','ˌkɒmplɪˈmentri ˌdɪstrɪˈbjuːʃn','互补分布','phonol','Two sounds never occur in the same phonetic environment, a sign that they are allophones.','两个音从不出现在相同语音环境中，常说明它们是同一音位的变体。','English [pʰ] occurs syllable-initially; unaspirated [p] occurs after [s].'],
+['assimilation','əˌsɪmɪˈleɪʃn','同化','phonol','A process in which a sound becomes more like a neighbouring sound.','一个音受邻近音影响而变得与之相似的过程。','in- + possible → "impossible"; "ten bikes" [tem baɪks].'],
+['syllable','ˈsɪləbl','音节','phonol','A unit of sound organisation built around a nucleus, usually with an optional onset and coda.','以韵核为中心、可带声母（首音）和韵尾的语音组织单位。','"strength" = onset [str] + nucleus [ɛ] + coda [ŋθ].'],
+['tone','təʊn','声调','phonol','The use of pitch to distinguish the meanings of words.','用音高区别词义。','Mandarin mā 妈, má 麻, mǎ 马, mà 骂.'],
+['phonotactics','ˌfəʊnəˈtæktɪks','音位配列','phonol','The constraints on which sequences of phonemes are permitted in a language.','一种语言中音位组合方式的限制规则。','English allows the non-word "blick" but not "*bnick".'],
+['distinctive feature','dɪˈstɪŋktɪv ˈfiːtʃə','区别特征','phonol','A binary phonological property, such as [±voice], used to classify and contrast segments.','用于分类和对立语音的二元特征，如 [±浊音]。','/p/ and /b/ differ only in [±voice].'],
+['morpheme','ˈmɔːfiːm','语素','morph','The smallest meaningful unit of language.','语言中最小的有意义单位。','"un-happi-ness" contains three morphemes.'],
+['allomorph','ˈæləmɔːf','语素变体','morph','One of the alternative phonetic forms of a morpheme.','同一语素的不同语音形式。','Plural -s: [s] in "cats", [z] in "dogs", [ɪz] in "horses".'],
+['bound morpheme','ˌbaʊnd ˈmɔːfiːm','黏着语素','morph','A morpheme that cannot stand alone as a word.','不能单独成词、必须依附其他成分的语素。','-ness, re-, the possessive \'s.'],
+['inflection','ɪnˈflekʃn','屈折变化','morph','Changing a word\'s form to mark grammatical categories without changing its word class.','改变词形以表示语法范畴、不改变词类的构形方式。','walk → walks, walked, walking.'],
+['derivation','ˌderɪˈveɪʃn','派生','morph','Forming a new word, often of a different class or meaning, by adding affixes.','通过加词缀构成新词，常改变词类或意义。','teach → teacher; happy → unhappy.'],
+['compounding','kəmˈpaʊndɪŋ','复合','morph','Forming a word by combining two or more free stems.','把两个或多个自由词干组合成一个词。','"blackboard"; 火车 (fire + vehicle).'],
+['affix','ˈæfɪks','词缀','morph','A bound morpheme attached to a root: prefix, suffix, infix or circumfix.','附着在词根上的黏着语素，包括前缀、后缀、中缀等。','un- (prefix), -ly (suffix), Tagalog -um- (infix).'],
+['reduplication','rɪˌdjuːplɪˈkeɪʃn','重叠','morph','Repeating all or part of a word to express a grammatical or semantic change.','重复词的全部或部分以表达语法或语义变化。','看看 "take a look"; Indonesian orang-orang "people".'],
+['agglutinative language','əˈɡluːtɪnətɪv ˈlæŋɡwɪdʒ','黏着语','morph','A language in which words are built by stringing together clearly separable morphemes, each with one meaning.','词由界限清楚、各表一义的语素依次黏合而成的语言。','Turkish ev-ler-im-de "in my houses".'],
+['constituent','kənˈstɪtjuənt','句子成分（构成成分）','syn','A word or group of words that functions as a single unit in a hierarchical structure.','在层级结构中作为一个整体起作用的词或词组。','[The old man] can be replaced by "he".'],
+['phrase structure rule','ˈfreɪz ˈstrʌktʃə ruːl','短语结构规则','syn','A rewrite rule stating how a phrase is built from its parts.','规定短语由哪些成分按何种顺序构成的改写规则。','S → NP VP;  NP → Det N.'],
+['head','hed','中心语','syn','The word that determines the category and core properties of a phrase.','决定短语类别和核心属性的词。','In "very tall trees", "trees" is the head of the NP.'],
+['complement','ˈkɒmplɪmənt','补足语','syn','An element selected by a head and required to complete its meaning.','由中心语选择、为补全其意义所必需的成分。','"devoured [the cake]" — "*She devoured." is ill-formed.'],
+['recursion','rɪˈkɜːʃn','递归','syn','The embedding of a structure inside another structure of the same type, allowing unbounded length.','同类结构可以层层嵌套，使句子长度在理论上无限。','She said [that he thought [that it rained]].'],
+['movement','ˈmuːvmənt','移位','syn','The displacement of a constituent from the position where it is interpreted.','成分从其被解读的位置移到别处的句法操作。','What did you buy ___ ?'],
+['c-command','ˈsiː kəˌmɑːnd','成分统制','syn','A c-commands B if A does not dominate B and the first branching node above A dominates B.','A 不支配 B，且支配 A 的第一个分枝节点也支配 B，则 A 成分统制 B。','In "John likes himself", John c-commands "himself", licensing the reflexive.'],
+['argument structure','ˈɑːɡjumənt ˈstrʌktʃə','论元结构','syn','The number and types of arguments a predicate requires.','谓词所要求的论元数目与类型。','"give" takes three: [Ann] gave [Bob] [a book].'],
+['word order typology','ˈwɜːd ˈɔːdə taɪˈpɒlədʒi','语序类型学','syn','The classification of languages by the basic order of subject, verb and object.','按主语、动词、宾语的基本顺序对语言分类。','English is SVO; Japanese is SOV.'],
+['sense and reference','ˈsens ənd ˈrefrəns','涵义与指称','sem','Frege\'s distinction between an expression\'s mode of presentation (sense) and the object it picks out (reference).','弗雷格对表达式的呈现方式（涵义）与其所指对象（指称）的区分。','"the morning star" and "the evening star" share a reference (Venus) but differ in sense.'],
+['hyponymy','haɪˈpɒnɪmi','上下义关系','sem','The relation of inclusion between a more specific term and a more general one.','具体词与概括词之间的包含关系。','"rose" is a hyponym of "flower".'],
+['polysemy','pəˈlɪsɪmi','一词多义','sem','One word having several related senses.','同一个词具有多个彼此相关的义项。','the "head" of a body / of a department.'],
+['homonymy','hɒˈmɒnɪmi','同形同音异义','sem','Two unrelated meanings sharing the same form.','形式相同但意义无关的两个词。','"bank" (of a river) vs. "bank" (financial).'],
+['entailment','ɪnˈteɪlmənt','蕴涵','sem','A relation where the truth of one sentence guarantees the truth of another.','一个句子为真时另一个句子必然为真的关系。','"Kim killed the bug" entails "The bug died".'],
+['compositionality','ˌkɒmpəzɪʃəˈnæləti','组合性原则','sem','The principle that the meaning of a whole is determined by the meanings of its parts and how they are combined.','整体意义由各部分意义及其组合方式决定的原则。','"Dog bites man" means something different from "Man bites dog".'],
+['thematic role','θɪˈmætɪk ˈrəʊl','题元角色','sem','The semantic role an argument plays in an event, such as agent, patient or theme.','论元在事件中承担的语义角色，如施事、受事、客体。','In "Sue broke the vase", Sue = agent, the vase = patient.'],
+['antonymy','ænˈtɒnɪmi','反义关系','sem','Oppositeness of meaning; includes gradable and complementary types.','意义相反的关系，分为等级反义和互补反义等。','hot / cold (gradable); alive / dead (complementary).'],
+['deixis','ˈdaɪksɪs','指示语','prag','Expressions whose reference depends on the context of utterance.','所指依赖说话语境的表达。','I, you, here, now, this, 你, 那里.'],
+['speech act','ˈspiːtʃ ækt','言语行为','prag','An utterance considered as an action, with locutionary, illocutionary and perlocutionary aspects.','把话语看作行为，包括言内、言外、言后三个层面。','"I promise to come" performs a promise.'],
+['implicature','ɪmˈplɪkətʃə','会话含义','prag','Meaning that is implied rather than literally said, inferred through conversational principles.','并非字面所说、而是借助会话原则推断出的意义。','A: "Is she smart?" B: "She\'s punctual." → not especially smart.'],
+['cooperative principle','kəʊˈɒpərətɪv ˈprɪnsəpl','合作原则','prag','Grice\'s principle that speakers contribute as required, via the maxims of quantity, quality, relation and manner.','格莱斯提出的会话原则，包括量、质、关联、方式四条准则。','Answering "Where\'s Tom?" with "His car is outside" relies on relation.'],
+['presupposition','ˌpriːsʌpəˈzɪʃn','预设','prag','A background assumption taken for granted by an utterance, which survives negation.','话语预先默认的背景信息，在否定句中依然成立。','"The king of France is (not) bald" presupposes a king of France exists.'],
+['face','feɪs','面子','prag','The public self-image a person wants to maintain; positive and negative face (Brown & Levinson).','个人希望维护的公众形象，分积极面子和消极面子。','"Could you possibly…" protects the hearer\'s negative face.'],
+['indirect speech act','ˌɪndəˈrekt ˈspiːtʃ ækt','间接言语行为','prag','An utterance whose literal form performs a different act from the one intended.','字面形式与实际意图的行为不一致的言语行为。','"Can you pass the salt?" used as a request.'],
+['scalar implicature','ˈskeɪlər ɪmˈplɪkətʃə','等级含义','prag','An inference that a stronger term on a scale does not hold because a weaker one was used.','使用量级中较弱的词时推断较强的词不成立。','"Some students passed" → not all of them passed.'],
+['dialect','ˈdaɪəlekt','方言','socio','A variety of a language tied to a region or social group, differing in vocabulary, grammar and pronunciation.','与地区或社会群体相关的语言变体，在词汇、语法、语音上有差异。','Cantonese and Hokkien are often called Chinese dialects.'],
+['register','ˈredʒɪstə','语域','socio','A variety of language defined by its situation of use rather than its speakers.','由使用场合而非使用者决定的语言变体。','Legal register: "hereinafter referred to as…".'],
+['code-switching','ˈkəʊd ˌswɪtʃɪŋ','语码转换','socio','Alternating between two or more languages or varieties within a conversation.','在同一段交谈中交替使用两种或多种语言或变体。','我明天有个 presentation，好 nervous。'],
+['diglossia','daɪˈɡlɒsiə','双言制','socio','A situation where two varieties of one language have distinct high and low social functions.','同一语言的两种变体分别承担高层和低层社会功能的状况。','Standard Arabic (high) vs. Egyptian Arabic (low).'],
+['pidgin','ˈpɪdʒɪn','皮钦语（洋泾浜语）','socio','A simplified contact language with no native speakers.','语言接触中形成的简化语言，没有母语者。','Chinese Pidgin English gave us "long time no see".'],
+['creole','ˈkriːəʊl','克里奥尔语','socio','A language that develops from a pidgin and becomes the native language of a community.','由皮钦语发展而来、成为某一社群母语的语言。','Haitian Creole; Tok Pisin.'],
+['linguistic variable','lɪŋˈɡwɪstɪk ˈveəriəbl','语言变项','socio','A feature with two or more variants whose use correlates with social factors.','有多个变式、其使用与社会因素相关的语言特征。','(ing): "runnin\'" vs. "running" varies with class and formality.'],
+['lingua franca','ˌlɪŋɡwə ˈfræŋkə','通用语','socio','A language used for communication between speakers of different first languages.','母语不同的人之间用于交流的共同语言。','English in international aviation.'],
+['mental lexicon','ˌmentl ˈleksɪkən','心理词库','psych','The store of word knowledge in a speaker\'s long-term memory.','说话人长期记忆中储存词汇知识的系统。','Knowing that "cat" is a noun, means a feline and rhymes with "hat".'],
+['lexical access','ˈleksɪkl ˈækses','词汇通达','psych','The process of retrieving a word\'s information from the mental lexicon.','从心理词库中提取词汇信息的过程。','High-frequency words are accessed faster than rare ones.'],
+['priming','ˈpraɪmɪŋ','启动效应','psych','Faster or easier processing of a stimulus after exposure to a related one.','接触相关刺激后对目标刺激的加工更快更容易。','Seeing "doctor" speeds recognition of "nurse".'],
+['garden-path sentence','ˌɡɑːdn ˈpɑːθ ˈsentəns','花园路径句','psych','A sentence whose initial parse leads the reader to a wrong analysis that must be revised.','开头引导读者作出错误分析、随后必须重新分析的句子。','"The horse raced past the barn fell."'],
+['tip-of-the-tongue phenomenon','ˌtɪp əv ðə ˈtʌŋ fəˈnɒmɪnən','舌尖现象','psych','Knowing a word but being temporarily unable to retrieve its form.','知道某词却一时想不起其形式的现象。','Remembering it starts with "s" and has three syllables, but not the word.'],
+['categorical perception','ˌkætəˈɡɒrɪkl pəˈsepʃn','范畴感知','psych','Perceiving a continuous acoustic range as discrete categories.','把连续变化的声学信号感知为离散类别。','A smooth VOT continuum is heard abruptly as either /b/ or /p/.'],
+['lexical decision task','ˈleksɪkl dɪˈsɪʒn tɑːsk','词汇判断任务','psych','An experiment in which participants decide as quickly as possible whether a letter string is a real word.','被试尽快判断一串字母是否为真词的实验范式。','Is "blick" a word? Reaction times are measured.'],
+['linguistic relativity','lɪŋˈɡwɪstɪk ˌreləˈtɪvəti','语言相对论','psych','The hypothesis that the language one speaks influences how one thinks (Sapir–Whorf).','认为所说语言会影响思维方式的假说（萨丕尔-沃尔夫假说）。','Russian speakers distinguish light and dark blue faster than English speakers.'],
+['sound change','ˈsaʊnd tʃeɪndʒ','音变','hist','A change in the pronunciation of a language over time, typically regular.','语言语音随时间发生的、通常有规律的变化。','Old English stān became Modern English "stone".'],
+['Grimm\'s Law','ˈɡrɪmz lɔː','格林定律','hist','A set of sound changes from Proto-Indo-European to Proto-Germanic, e.g. voiceless stops became fricatives.','原始印欧语到原始日耳曼语的系列音变，如清塞音变为擦音。','Latin pater vs. English "father" (*p > f).'],
+['cognate','ˈkɒɡneɪt','同源词','hist','A word that shares a common ancestor with a word in another (related) language.','与亲属语言中的词源自同一祖词的词。','English "night", German Nacht, Latin nox.'],
+['comparative method','kəmˈpærətɪv ˈmeθəd','历史比较法','hist','A technique for reconstructing a proto-language by systematically comparing related languages.','系统比较亲属语言以构拟原始语的方法。','Comparing Romance languages to reconstruct features of Latin.'],
+['Proto-Indo-European','ˌprəʊtəʊ ˌɪndəʊ ˌjʊərəˈpiːən','原始印欧语','hist','The reconstructed common ancestor of the Indo-European languages.','构拟出来的印欧语系共同祖语。','*ph₂tḗr "father".'],
+['grammaticalization','ɡrəˌmætɪkəlaɪˈzeɪʃn','语法化','hist','The process by which lexical words develop into grammatical markers.','实词逐渐演变为语法标记的过程。','"going to" → future "gonna"; 了 from a verb meaning "finish".'],
+['Great Vowel Shift','ˌɡreɪt ˈvaʊəl ʃɪft','元音大推移','hist','A series of changes in English long vowels between about 1400 and 1700.','约 1400–1700 年间英语长元音的系列变化。','"bite" [biːt] → [baɪt].'],
+['semantic change','sɪˈmæntɪk tʃeɪndʒ','语义演变','hist','A change in a word\'s meaning over time, e.g. broadening, narrowing, pejoration.','词义随时间发生的变化，如扩大、缩小、贬义化。','"meat" once meant any food (narrowing).'],
+['loanword','ˈləʊnwɜːd','借词','hist','A word adopted from another language.','从其他语言借入的词。','咖啡 from "coffee"; "tycoon" from Japanese taikun.'],
+['critical period hypothesis','ˌkrɪtɪkl ˈpɪəriəd haɪˈpɒθəsɪs','关键期假说','acq','The idea that language acquisition is most successful within a limited window early in life.','认为语言习得在早年某一有限时期内最为成功的假说。','Late learners rarely reach a native-like accent.'],
+['overgeneralization','ˌəʊvəˌdʒenrəlaɪˈzeɪʃn','过度概括','acq','Applying a rule more widely than it applies in the adult language.','把规则用到成人语言中不适用的范围。','A child says "goed" or "foots".'],
+['interlanguage','ˈɪntəlæŋɡwɪdʒ','中介语','acq','The evolving, systematic language of a second-language learner.','二语学习者不断发展、具有系统性的语言体系。','"He no like coffee" follows the learner\'s own rule for negation.'],
+['fossilization','ˌfɒsəlaɪˈzeɪʃn','石化（僵化）','acq','The persistence of non-target forms in a learner\'s language despite further exposure.','尽管持续接触，非目标形式仍在学习者语言中固定下来。','An advanced speaker still drops third-person -s.'],
+['comprehensible input','ˌkɒmprɪˈhensəbl ˈɪnpʊt','可理解性输入','acq','Language input slightly beyond the learner\'s current level (i+1), which Krashen says drives acquisition.','略高于学习者当前水平（i+1）的语言输入，克拉申认为它推动习得。','Graded readers designed for learners.'],
+['language transfer','ˈlæŋɡwɪdʒ ˈtrænsfɜː','语言迁移','acq','The influence of one\'s first language on a second language.','母语对第二语言学习的影响。','Chinese learners omitting articles: "I bought book."'],
+['poverty of the stimulus','ˈpɒvəti əv ðə ˈstɪmjələs','刺激贫乏论','acq','The argument that children\'s input is too limited to explain what they come to know, implying innate knowledge.','认为儿童接触的语言输入不足以解释其语言知识，从而主张先天知识。','Children never hear errors like "*Is the man who tall is happy?" corrected, yet avoid them.'],
+['babbling','ˈbæblɪŋ','咿呀学语','acq','Repetitive syllable production by infants, typically from about 6 months.','婴儿约 6 个月起重复发出音节的阶段。','"bababa", "dadada".']
+];
+const slug=t=>t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const BUILT=RAW.map(r=>({id:'b-'+slug(r[0]),term:r[0],ipa:r[1],zh:r[2],br:r[3],def:r[4],defZh:r[5],ex:r[6]}));
+
+/* ---------- state ---------- */
+const DEF={newPerDay:15,maxReviews:200,retention:0.9,maxIvl:365,cramSize:30,showZh:true,showIPA:true,showEx:true,direction:'en',order:'mixed',branches:[],hidden:[]};
+const PRESETS={easy:{newPerDay:8,maxReviews:100,retention:0.85},std:{newPerDay:15,maxReviews:200,retention:0.9},sprint:{newPerDay:30,maxReviews:400,retention:0.95}};
+let S={...DEF}, prog={}, custom={}, meta={days:{}};
+const LS='lexicon.v1';
+try{const l=JSON.parse(localStorage.getItem(LS)||'{}');S={...DEF,...(l.settings||{})};prog=l.prog||{};custom=l.custom||{};meta=l.meta||{days:{}};}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({settings:S,prog,custom,meta}))}catch(e){}};
+
+let syncMode='local';
+const put=()=>{};
+const saveSettings=()=>saveLocal();
+const saveMeta=()=>saveLocal();
+const saveProg=()=>saveLocal();
+const saveCard=()=>saveLocal();
+function syncNote(){$('#syncNote').textContent='进度保存在这个浏览器里。换设备或清理浏览器数据前，请先「下载备份」，到新设备上再「恢复」。'}
+
+/* ---------- FSRS-5 ---------- */
+const W=[0.40255,1.18385,3.173,15.69105,7.1949,0.5345,1.4604,0.0046,1.54575,0.1192,1.01925,1.9395,0.11,0.29605,2.2698,0.2315,2.9898,0.51655,0.6621];
+const DECAY=-0.5,FACTOR=19/81;
+const clampD=d=>Math.min(10,Math.max(1,d));
+const D0=g=>clampD(W[4]-Math.exp(W[5]*(g-1))+1);
+const Rof=(t,s)=>Math.pow(1+FACTOR*t/s,DECAY);
+const ivlOf=s=>s/FACTOR*(Math.pow(S.retention,1/DECAY)-1);
+const nextD=(d,g)=>clampD(W[7]*D0(4)+(1-W[7])*(d-W[6]*(g-3)*(10-d)/9));
+const dayStart=ms=>{const d=new Date(ms);d.setHours(0,0,0,0);return d.getTime()};
+const dayKey=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function schedule(p,g,now){
+  const n={reps:0,lapses:0,...(p||{})};
+  if(!p){n.s=W[g-1];n.d=D0(g);}
+  else{
+    const t=Math.max(0,(now-p.last)/DAY), r=Rof(t,p.s);
+    n.d=nextD(p.d,g);
+    if(t<1) n.s=p.s*Math.exp(W[17]*(g-3+W[18]));
+    else if(g===1) n.s=Math.min(p.s,W[11]*Math.pow(p.d,-W[12])*(Math.pow(p.s+1,W[13])-1)*Math.exp(W[14]*(1-r)));
+    else n.s=p.s*(1+Math.exp(W[8])*(11-p.d)*Math.pow(p.s,-W[9])*(Math.exp(W[10]*(1-r))-1)*(g===2?W[15]:1)*(g===4?W[16]:1));
+  }
+  n.s=Math.max(0.1,n.s);n.reps++;n.last=now;
+  const learning=!p||p.st!==2;
+  if(g===1){if(p&&p.st===2)n.lapses++;n.st=(p&&(p.st===2||p.st===3))?3:1;n.due=now+5*MIN;delete n.ivl;}
+  else if(g===2&&learning){n.st=p&&p.st===3?3:1;n.due=now+10*MIN;delete n.ivl;}
+  else{
+    let iv=Math.min(S.maxIvl,Math.max(1,Math.round(ivlOf(n.s))));
+    if(g===4){const gi=schedule(p,3,now).ivl||1;iv=Math.min(S.maxIvl,Math.max(iv,gi+1));}
+    n.ivl=iv;n.st=2;n.due=dayStart(now)+iv*DAY;
+  }
+  return n;
+}
+const fmtIvl=ms=>{const m=ms/MIN;if(m<60)return Math.max(1,Math.round(m))+' 分钟';if(m<1440)return Math.round(m/60)+' 小时';const d=Math.round(ms/DAY);if(d<31)return d+' 天';if(d<365)return (d/30).toFixed(d<90?1:0)+' 个月';return (d/365).toFixed(1)+' 年'};
+
+/* ---------- cards & queue ---------- */
+const allCards=()=>[...BUILT,...Object.values(custom).sort((a,b)=>(a.added||0)-(b.added||0))];
+const byId=id=>BUILT.find(c=>c.id===id)||custom[id];
+const inScope=c=>!S.hidden.includes(c.id)&&(!S.branches.length||S.branches.includes(c.br));
+const today=()=>{const k=dayKey(Date.now());return meta.days[k]||(meta.days[k]={n:0,r:0})};
+let extraNew=0, cram=null, cur=null, flipped=false, undo=null, lastId=null;
+function pools(){
+  const now=Date.now(), t=today(), pool=allCards().filter(inScope);
+  const lrn=[],rev=[],nw=[];
+  for(const c of pool){const p=prog[c.id];if(!p)nw.push(c);else if(p.st!==2)lrn.push(c);else if(p.due<=now)rev.push(c);}
+  lrn.sort((a,b)=>prog[a.id].due-prog[b.id].due);rev.sort((a,b)=>prog[a.id].due-prog[b.id].due);
+  return {lrn,rev:rev.slice(0,Math.max(0,S.maxReviews-t.r)),nw:nw.slice(0,Math.max(0,S.newPerDay+extraNew-t.n)),now};
+}
+function pickNext(){
+  if(cram) return cram.q[0]||null;
+  const {lrn,rev,nw,now}=pools();
+  const dueL=lrn.filter(c=>prog[c.id].due<=now&&c.id!==lastId);
+  if(dueL.length) return dueL[0];
+  const t=today();let useNew;
+  if(!rev.length) useNew=true; else if(!nw.length) useNew=false;
+  else useNew=S.order==='newFirst'?true:S.order==='reviewFirst'?false:((t.n+t.r)%4===3);
+  const c=useNew?nw[0]:rev[0];
+  if(c) return c;
+  const ahead=lrn.filter(c=>prog[c.id].due<=now+20*MIN);
+  return ahead.find(c=>c.id!==lastId)||ahead[0]||null;
+}
+
+/* ---------- study view ---------- */
+function face(c){
+  const ipa=S.showIPA&&c.ipa?`<div class="ipa">/${esc(c.ipa)}/</div>`:'';
+  const zh=S.showZh&&c.zh?`<div class="zh">${esc(c.zh)}</div>`:'';
+  const def=`<div class="def">${esc(c.def)}</div>`+(S.showZh&&c.defZh?`<div class="def">${esc(c.defZh)}</div>`:'');
+  const ex=S.showEx&&c.ex?`<div class="ex">${esc(c.ex)}</div>`:'';
+  const term=`<div class="term">${esc(c.term)}</div>`;
+  const dir=S.direction==='zh'&&!c.zh?'def':S.direction;
+  if(dir==='zh') return {front:`<div class="term">${esc(c.zh)}</div>`,back:`${term}${ipa}${def}${ex}`};
+  if(dir==='def') return {front:`<div class="prompt">${esc(c.def)}</div>`+(S.showZh&&c.defZh?`<div class="prompt muted" style="font-size:19px;margin-top:8px">${esc(c.defZh)}</div>`:''),back:`${term}${ipa}${zh}${ex}`};
+  return {front:term+ipa,back:`${zh}${def}${ex}`};
+}
+function renderStudy(){
+  const {lrn,rev,nw,now}=pools();
+  $('#bar').innerHTML=`<span class="cn-new">新 <b>${nw.length}</b></span><span class="cn-lrn">学习中 <b>${lrn.length}</b></span><span class="cn-rev">待复习 <b>${rev.length}</b></span><span class="sp"></span>`+(undo?'<button class="btn" id="undoB" style="min-height:36px;font-size:14px">撤销 <kbd>Z</kbd></button>':'')+(cram?'':'<button class="btn" id="cramB" style="min-height:36px;font-size:14px">考前模式</button>');
+  $('#cramBox').innerHTML=cram?`<div class="cram"><span>考前模式：按遗忘风险集中刷 ${cram.total} 张，剩 <b>${cram.q.length}</b> 张。打分不影响正常复习安排。</span><button class="btn" id="cramX" style="min-height:36px;margin-left:auto">退出</button></div>`:'';
+  cur=pickNext();
+  if(!cur){
+    const next=Object.values(prog).filter(p=>p.st===2).map(p=>p.due).sort((a,b)=>a-b)[0];
+    const moreNew=allCards().filter(c=>inScope(c)&&!prog[c.id]).length;
+    $('#stage').innerHTML=`<div class="done"><div class="term">${cram?'这一轮刷完了':'今天的任务完成了'}</div><p class="muted">${cram?'':next?'下一批复习在 '+fmtIvl(Math.max(MIN,next-now))+' 后。':''}</p><div class="row" style="justify-content:center">${moreNew&&!cram?'<button class="btn pri" id="more">再学 5 张新卡</button>':''}<button class="btn" id="${cram?'cramX2':'cramB2'}">${cram?'退出考前模式':'进入考前模式'}</button></div></div>`;
+    return;
+  }
+  const f=face(cur),p=cram?null:prog[cur.id];
+  const tag=`${BR[cur.br]?.[0]||'其他'} · ${esc(BR[cur.br]?.[1]||'')}${p?'':' · 新卡'}${cur.src?' · 来自 '+esc(cur.src):''}`;
+  $('#stage').innerHTML=`<article id="card" tabindex="0" aria-live="polite"><div class="tag">${tag}</div>${f.front}${flipped?`<div class="back">${f.back}</div>`:'<div class="hint">点击卡片或按 <kbd>空格</kbd> 翻面</div>'}</article>`+
+   (flipped?`<div id="rate">${[['忘了',1],['模糊',2],['记得',3],['很熟',4]].map(([l,g])=>`<button class="g${g}" data-g="${g}">${l}<span>${cram?'<kbd>'+g+'</kbd>':fmtIvl(schedule(p,g,now).due-now)}</span></button>`).join('')}</div>`:'<button class="btn pri" id="show">显示答案</button>');
+}
+function flip(){if(cur&&!flipped){flipped=true;renderStudy()}}
+function rate(g){
+  if(!cur||!flipped) return;
+  const now=Date.now(),id=cur.id;
+  if(cram){undo={cram:[...cram.q],id};cram.q.shift();if(g===1)cram.q.push(cur);}
+  else{
+    const p=prog[id],t=today();
+    undo={id,p:p?{...p}:null,t:{...t},key:dayKey(now)};
+    if(!p)t.n++;else if(p.st===2)t.r++;
+    prog[id]=schedule(p,g,now);saveProg(id);saveMeta();
+  }
+  lastId=id;flipped=false;renderStudy();
+}
+function doUndo(){
+  if(!undo) return;
+  if(undo.cram){cram&&(cram.q=undo.cram);}
+  else{if(undo.p)prog[undo.id]=undo.p;else delete prog[undo.id];meta.days[undo.key]=undo.t;saveProg(undo.id);saveMeta();}
+  const c=byId(undo.id);undo=null;lastId=null;
+  renderStudy();if(c){cur=c;flipped=true;forceCard(c)}
+}
+function forceCard(c){ // show a specific card (after undo)
+  const save=pickNext;cur=c;const f=face(c),p=cram?null:prog[c.id],now=Date.now();
+  $('#stage').innerHTML=`<article id="card" tabindex="0"><div class="tag">${BR[c.br]?.[0]||'其他'}</div>${f.front}<div class="back">${f.back}</div></article><div id="rate">${[['忘了',1],['模糊',2],['记得',3],['很熟',4]].map(([l,g])=>`<button class="g${g}" data-g="${g}">${l}<span>${cram?'':fmtIvl(schedule(p,g,now).due-now)}</span></button>`).join('')}</div>`;
+}
+function startCram(){
+  const now=Date.now();
+  const seen=allCards().filter(c=>inScope(c)&&prog[c.id]);
+  if(!seen.length){toast('还没有学过的卡，先学几张新卡吧');return}
+  seen.sort((a,b)=>{const pa=prog[a.id],pb=prog[b.id];return Rof((now-pa.last)/DAY,pa.s)-Rof((now-pb.last)/DAY,pb.s)||pb.lapses-pa.lapses});
+  const q=seen.slice(0,S.cramSize);cram={q,total:q.length};flipped=false;undo=null;renderStudy();
+}
+$('#v-study').addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(b){
+    if(b.dataset.g) rate(+b.dataset.g);
+    else if(b.id==='show') flip();
+    else if(b.id==='undoB') doUndo();
+    else if(b.id==='cramB'||b.id==='cramB2') startCram();
+    else if(b.id==='cramX'||b.id==='cramX2'){cram=null;undo=null;flipped=false;renderStudy()}
+    else if(b.id==='more'){extraNew+=5;renderStudy()}
+    return;
+  }
+  if(e.target.closest('#card')&&!window.getSelection().toString()) flip();
+});
+addEventListener('keydown',e=>{
+  if(view!=='study'||e.target.matches('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey) return;
+  if(e.key===' '||e.key==='Enter'){if(!flipped&&cur){e.preventDefault();flip()}}
+  else if(/^[1-4]$/.test(e.key)) rate(+e.key);
+  else if(e.key==='z'||e.key==='Z') doUndo();
+});
+
+/* ---------- overview ---------- */
+function renderOverview(){
+  const now=Date.now(),{lrn,rev,nw}=pools(),cards=allCards().filter(c=>!S.hidden.includes(c.id));
+  const learned=cards.filter(c=>prog[c.id]).length, mastered=cards.filter(c=>prog[c.id]?.s>=21).length;
+  let streak=0;for(let i=0;i<400;i++){const d=meta.days[dayKey(now-i*DAY)];if(d&&(d.n+d.r)>0)streak++;else if(i>0)break;}
+  const todo=rev.length+lrn.length+nw.length;
+  $('#ovTitle').textContent=todo?`今天还有 ${todo} 张卡要过`:'今天的任务已完成';
+  $('#kpis').innerHTML=[[todo,'今日剩余'],[streak,'连续学习天数'],[learned+' / '+cards.length,'已学术语'],[mastered,'已掌握']].map(([v,l])=>`<div class="kpi"><b>${v}</b>${l}</div>`).join('');
+  const fc=[...Array(7)].map((_,i)=>{const end=dayStart(now)+(i+1)*DAY,st=dayStart(now)+i*DAY;return cards.filter(c=>{const p=prog[c.id];return p&&p.st===2&&p.due<end&&(i===0||p.due>=st)}).length});
+  const wk='日一二三四五六';
+  cols('#fc','#fcx',fc,fc.map((_,i)=>i===0?'今天':'周'+wk[new Date(now+i*DAY).getDay()]));
+  const h=[...Array(14)].map((_,i)=>{const d=meta.days[dayKey(now-(13-i)*DAY)];return d?d.n+d.r:0});
+  cols('#hist','#histx',h,h.map((_,i)=>i===13?'今':i%2?'':new Date(now-(13-i)*DAY).getDate()));
+  $('#branchBars').innerHTML=Object.entries(BR).map(([k,[zh]])=>{
+    const cs=cards.filter(c=>c.br===k);if(!cs.length)return '';
+    const m=cs.filter(c=>prog[c.id]?.s>=21).length,l=cs.filter(c=>prog[c.id]).length-m;
+    return `<div class="br"><span>${zh}</span><div class="track"><i class="f1" style="width:${m/cs.length*100}%"></i><i class="f2" style="width:${l/cs.length*100}%"></i></div><span class="muted">${m+l} / ${cs.length}</span></div>`}).join('');
+  const hard=cards.filter(c=>prog[c.id]?.lapses>0||prog[c.id]?.d>7).sort((a,b)=>(prog[b.id].lapses-prog[a.id].lapses)||(prog[b.id].d-prog[a.id].d)).slice(0,8);
+  $('#hard').innerHTML=hard.length?hard.map(c=>`<div class="br" style="grid-template-columns:minmax(0,1fr) auto"><span style="font:500 17px Spectral,serif;color:var(--ink)">${esc(c.term)} <span class="muted small">${esc(c.zh||'')}</span></span><span>忘了 ${prog[c.id].lapses} 次</span></div>`).join(''):'还没有忘过的卡。学一阵后，这里会列出最难记的术语，可以用考前模式集中刷。';
+}
+function cols(a,b,v,lab){const mx=Math.max(1,...v);$(a).innerHTML=v.map(x=>`<div class="${x?'':'z'}" style="height:${x/mx*100}%" title="${x}"></div>`).join('');$(b).innerHTML=lab.map(l=>`<span>${l}</span>`).join('')}
+
+/* ---------- deck ---------- */
+const brOpts=(all)=>(all?'<option value="">全部分支</option>':'')+Object.entries(BR).map(([k,[zh,en]])=>`<option value="${k}">${zh} ${en}</option>`).join('');
+$('#fBr').innerHTML=brOpts(true);$('#a-br').innerHTML=brOpts(false);
+function status(c){const p=prog[c.id];if(S.hidden.includes(c.id))return['off','已停学'];if(!p)return['','未学'];if(p.st!==2)return['lrn','学习中'];return['rev','下次 '+(p.due<=Date.now()?'今天':fmtIvl(p.due-dayStart(Date.now()))+'后')]}
+function renderDeck(){
+  const q=$('#q').value.trim().toLowerCase(),fb=$('#fBr').value,fs=$('#fSt').value;
+  const list=allCards().filter(c=>{
+    if(fb&&c.br!==fb)return false;
+    const [k]=status(c);
+    if(fs==='mine'&&!custom[c.id])return false;
+    if(fs==='new'&&(prog[c.id]||k==='off'))return false;
+    if(fs&&fs!=='mine'&&fs!=='new'&&k!==fs)return false;
+    return !q||[c.term,c.zh,c.def,c.defZh].join(' ').toLowerCase().includes(q);
+  });
+  $('#deckCount').textContent=`共 ${list.length} 条`;
+  $('#deckList').innerHTML=list.slice(0,300).map(c=>{const[k,l]=status(c);return `<details class="it" data-id="${esc(c.id)}"><summary><b>${esc(c.term)}</b><span>${esc(c.zh||'')}<span class="muted small"> · ${BR[c.br]?.[0]||'其他'}</span></span><span class="st ${k}">${esc(l)}</span></summary><div class="det">${c.ipa?`<div class="ipa" style="margin:0;font-size:17px">/${esc(c.ipa)}/</div>`:''}<div>${esc(c.def)}</div>${c.defZh?`<div>${esc(c.defZh)}</div>`:''}${c.ex?`<div class="muted"><i>例：${esc(c.ex)}</i></div>`:''}${c.src?`<div class="note">来源：${esc(c.src)}</div>`:''}<div class="row"><button class="btn" data-a="hide">${S.hidden.includes(c.id)?'恢复学习':'不再学习'}</button>${prog[c.id]?'<button class="btn" data-a="reset">重置进度</button>':''}${custom[c.id]?'<button class="btn" data-a="del">删除</button>':''}</div></div></details>`}).join('')+(list.length>300?'<p class="note">只显示前 300 条，用搜索缩小范围。</p>':'');
+}
+['#q','#fBr','#fSt'].forEach(s=>$(s).addEventListener('input',renderDeck));
+$('#deckList').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;
+  const id=b.closest('details').dataset.id,a=b.dataset.a;
+  if(a==='hide'){S.hidden=S.hidden.includes(id)?S.hidden.filter(x=>x!==id):[...S.hidden,id];saveSettings();}
+  if(a==='reset'){if(!await ask('重置这张卡的学习进度？'))return;delete prog[id];saveProg(id);}
+  if(a==='del'){if(!await ask('从词库删除这条术语？'))return;delete custom[id];delete prog[id];saveCard(id);saveProg(id);}
+  const open=id;renderDeck();const d=$(`details[data-id="${CSS.escape(open)}"]`);if(d)d.open=true;
+});
+$('#addForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const term=$('#a-term').value.trim();if(!term)return;
+  if(allCards().some(c=>c.term.toLowerCase()===term.toLowerCase())){toast('词库里已经有这个术语了');return}
+  const id='c-'+Date.now().toString(36);
+  custom[id]={id,term,zh:$('#a-zh').value.trim(),ipa:$('#a-ipa').value.trim().replace(/^\/|\/$/g,''),br:$('#a-br').value,def:$('#a-def').value.trim(),defZh:$('#a-defZh').value.trim(),ex:$('#a-ex').value.trim(),src:'手动添加',added:Date.now()};
+  saveCard(id);e.target.reset();toast('已添加：'+term);renderDeck();
+});
+addEventListener('claude:export',e=>e.detail.setRows('#deckList',allCards().map(c=>({'术语':c.term,'音标':c.ipa||'','中文':c.zh||'','分支':BR[c.br]?.[0]||'其他','释义':c.def||'','中文释义':c.defZh||'','例子':c.ex||'','状态':status(c)[1]}))));
+
+/* ---------- import from literature ---------- */
+let extracted=[], srcName='';
+const PDF='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',PDFW='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',MAM='https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js';
+const loaded={};
+const loadScript=src=>loaded[src]||(loaded[src]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete loaded[src];no(new Error('加载失败'))};document.head.append(s)}));
+let fileText='';
+async function readFile(f){
+  const n=f.name.toLowerCase();setProg('正在读取 '+f.name+' ……');
+  if(n.endsWith('.pdf')){
+    await loadScript(PDF);await loadScript(PDFW);
+    pdfjsLib.GlobalWorkerOptions.workerSrc=PDFW;
+    const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let out='';
+    for(let i=1;i<=doc.numPages;i++){const tc=await (await doc.getPage(i)).getTextContent();out+=tc.items.map(x=>x.str).join(' ')+'\n';setProg(`读取第 ${i} / ${doc.numPages} 页`)}
+    return out;
+  }
+  if(n.endsWith('.docx')){await loadScript(MAM);return (await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}
+  return await f.text();
+}
+async function takeFile(f){
+  if(!f)return;
+  try{fileText=await readFile(f);srcName=f.name;$('#fileName').textContent=`${f.name} · 约 ${fileText.length.toLocaleString()} 字符`;setProg(fileText.trim()?'读取完成，点「提取术语」开始。':'没有读到文字。扫描版 PDF 需要先做文字识别，或直接粘贴文字。')}
+  catch(e){setProg('读取失败：'+e.message)}
+}
+$('#file').addEventListener('change',e=>takeFile(e.target.files[0]));
+const dz=$('#drop');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');takeFile(e.dataTransfer.files[0])});
+const setProg=t=>$('#prog').textContent=t;
+const KEY='lexicon.apikey';
+const apiKey=()=>{try{return localStorage.getItem(KEY)||''}catch(e){return ''}};
+const SCHEMA={type:'object',additionalProperties:false,required:['terms'],properties:{terms:{type:'array',items:{type:'object',additionalProperties:false,required:['term','ipa','zh','br','def','defZh','ex'],properties:{term:{type:'string'},ipa:{type:'string'},zh:{type:'string'},br:{type:'string',enum:Object.keys(BR)},def:{type:'string'},defZh:{type:'string'},ex:{type:'string'}}}}}};
+async function askClaude(prompt){
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':apiKey(),'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:'claude-opus-5-5',max_tokens:16000,output_config:{effort:'low',format:{type:'json_schema',schema:SCHEMA}},messages:[{role:'user',content:prompt}]})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const m=j.error?.message||('HTTP '+r.status);throw {code:r.status===429?'rate_limited':r.status===401?'bad_key':'api',message:m}}
+  if(j.stop_reason==='refusal') throw {message:'Claude 拒绝处理这段内容'};
+  const t=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+  return JSON.parse(t);
+}
+$('#go').addEventListener('click',async()=>{
+  const text=($('#paste').value.trim()||fileText).replace(/\s+/g,' ').trim();
+  const src=$('#paste').value.trim()?'粘贴的文字':srcName;
+  if(text.length<80){setProg('文字太少了，请上传文件或粘贴至少一段内容。');return}
+  if(!apiKey()){setProg('需要先在「设置 → 文献提取」里填入你的 Anthropic API key。');location.hash='prefs';return}
+  const maxN=+$('#maxN').value, CH=14000, chunks=[];
+  for(let i=0;i<text.length&&chunks.length<5;i+=CH)chunks.push(text.slice(i,i+CH));
+  const per=Math.ceil(maxN/chunks.length)+2, keys=Object.keys(BR).join(', ');
+  const have=new Set(allCards().map(c=>c.term.toLowerCase()));
+  const got=new Map();
+  $('#go').disabled=true;
+  try{
+    for(let i=0;i<chunks.length&&got.size<maxN;i++){
+      setProg(`Claude 正在阅读第 ${i+1} / ${chunks.length} 部分……`);
+      const prompt=`You help a Chinese-speaking linguistics student build flashcards. Read the excerpt from an academic text below and pick up to ${per} technical LINGUISTICS terms that are important in it and worth memorizing (skip everyday words, author names and generic academic words). For each term return:
+- term: the standard English term (if the text is in Chinese, give the standard English equivalent)
+- ipa: British IPA pronunciation of the English term, without slashes
+- zh: the standard Chinese translation used in Chinese linguistics
+- br: one branch key from [${keys}]
+- def: a concise English definition (max 30 words), consistent with how the text uses it
+- defZh: a concise Chinese definition (max 45 characters)
+- ex: one short illustrative example; prefer an example from the text
+Return JSON only: {"terms":[{...}]}
+
+EXCERPT:
+"""${chunks[i]}"""`;
+      const v=await askClaude(prompt);
+      for(const t of (v&&v.terms)||[]){
+        if(!t||typeof t.term!=='string'||!t.term.trim())continue;
+        const k=t.term.trim().toLowerCase();if(got.has(k))continue;
+        got.set(k,{term:t.term.trim().slice(0,80),ipa:String(t.ipa||'').replace(/^\/|\/$/g,'').slice(0,80),zh:String(t.zh||'').slice(0,40),br:BR[t.br]?t.br:'other',def:String(t.def||'').slice(0,300),defZh:String(t.defZh||'').slice(0,200),ex:String(t.ex||'').slice(0,300),src,dup:have.has(k)});
+        if(got.size>=maxN)break;
+      }
+      extracted=[...got.values()];renderResults();
+    }
+    setProg(extracted.length?`找到 ${extracted.length} 个术语。勾选要加入的，再点「加入词库」。`:'没有找到合适的术语。');
+  }catch(e){
+    setProg(e&&e.code==='rate_limited'?'调用太频繁了，请稍等一会儿再试。':e&&e.code==='bad_key'?'API key 无效，请在设置里检查。':'提取中断：'+(e&&e.message||e));
+  }finally{$('#go').disabled=false}
+});
+function renderResults(){
+  if(!extracted.length){$('#results').innerHTML='';return}
+  $('#results').innerHTML=`<div class="row" style="justify-content:space-between;margin:8px 0"><button class="btn" id="selAll">全选 / 取消</button><button class="btn pri" id="addSel">加入词库</button></div><div class="res">`+extracted.map((t,i)=>`<label><input type="checkbox" data-i="${i}" ${t.dup?'':'checked'}><div><b>${esc(t.term)}</b> <span class="muted">${t.ipa?'/'+esc(t.ipa)+'/':''} ${esc(t.zh)} · ${BR[t.br][0]}</span>${t.dup?' <span class="st">词库已有</span>':''}<div class="small">${esc(t.def)}</div><div class="small muted">${esc(t.defZh)}</div>${t.ex?`<div class="small muted"><i>例：${esc(t.ex)}</i></div>`:''}</div></label>`).join('')+'</div>';
+}
+$('#results').addEventListener('click',e=>{
+  if(e.target.id==='selAll'){const bs=$$('#results input');const on=bs.some(b=>!b.checked);bs.forEach(b=>b.checked=on)}
+  if(e.target.id==='addSel'){
+    const pick=$$('#results input:checked').map(b=>extracted[+b.dataset.i]);let n=0;
+    const have=new Set(allCards().map(c=>c.term.toLowerCase()));
+    pick.forEach((t,j)=>{if(have.has(t.term.toLowerCase()))return;const id='c-'+Date.now().toString(36)+j;const {dup,...rest}=t;custom[id]={id,...rest,added:Date.now()+j};saveCard(id);n++});
+    extracted=extracted.filter(t=>!pick.includes(t));renderResults();
+    toast(n?`已加入 ${n} 个术语，会作为新卡出现`:'选中的术语词库里都有了');
+  }
+});
+
+/* ---------- prefs ---------- */
+const RNG=['newPerDay','maxReviews','retention','maxIvl','cramSize'], CHK=['showZh','showIPA','showEx'], SEL=['direction','order'];
+const showVal=k=>$('#o-'+k).textContent=k==='retention'?Math.round(S[k]*100)+'%':S[k];
+$('#brChips').innerHTML=Object.entries(BR).map(([k,[zh]])=>`<label><input type="checkbox" value="${k}">${zh}</label>`).join('');
+function renderPrefs(){
+  RNG.forEach(k=>{$('#'+k).value=S[k];showVal(k)});CHK.forEach(k=>$('#'+k).checked=S[k]);SEL.forEach(k=>$('#'+k).value=S[k]);
+  $$('#brChips input').forEach(i=>i.checked=S.branches.includes(i.value));
+  $$('#presets button').forEach(b=>{const p=PRESETS[b.dataset.p];b.classList.toggle('on',Object.keys(p).every(k=>S[k]===p[k]))});
+  syncNote();
+}
+RNG.forEach(k=>$('#'+k).addEventListener('input',e=>{S[k]=+e.target.value;showVal(k);saveSettings();renderPrefsSeg()}));
+CHK.forEach(k=>$('#'+k).addEventListener('change',e=>{S[k]=e.target.checked;saveSettings()}));
+SEL.forEach(k=>$('#'+k).addEventListener('change',e=>{S[k]=e.target.value;saveSettings()}));
+$('#brChips').addEventListener('change',()=>{S.branches=$$('#brChips input:checked').map(i=>i.value);saveSettings()});
+const renderPrefsSeg=()=>$$('#presets button').forEach(b=>{const p=PRESETS[b.dataset.p];b.classList.toggle('on',Object.keys(p).every(k=>S[k]===p[k]))});
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;Object.assign(S,PRESETS[b.dataset.p]);saveSettings();renderPrefs();toast('已切换为「'+b.textContent+'」强度')});
+$('#copyBk').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify({v:1,settings:S,prog,custom,meta}));toast('备份已复制，可以粘贴到备忘录保存')}catch(e){$('#restoreTxt').value=JSON.stringify({v:1,settings:S,prog,custom,meta});toast('无法写入剪贴板，备份已放进下面的文本框')}});
+$('#restore').addEventListener('click',async()=>{
+  let d;try{d=JSON.parse($('#restoreTxt').value)}catch(e){toast('备份内容格式不对');return}
+  if(!d||!d.prog||!await ask('用这份备份覆盖当前进度和设置？'))return;
+  S={...DEF,...d.settings};prog=d.prog;custom={...custom,...(d.custom||{})};meta=d.meta||{days:{}};
+  saveLocal();$('#restoreTxt').value='';renderAll();toast('已恢复');
+});
+$('#resetAll').addEventListener('click',async()=>{
+  if(!await ask('清空全部学习进度？自己添加的术语会保留。'))return;
+  prog={};meta={days:{}};saveLocal();undo=null;renderAll();toast('进度已清空');
+});
+
+$('#apikey').value=apiKey();
+$('#apikey').addEventListener('change',e=>{try{localStorage.setItem(KEY,e.target.value.trim())}catch(x){}toast(e.target.value.trim()?'API key 已保存':'API key 已清除')});
+$('#dlBk').addEventListener('click',()=>{const b=new Blob([JSON.stringify({v:1,settings:S,prog,custom,meta})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='术语卡备份-'+dayKey(Date.now())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+$('#upBk').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('#restoreTxt').value=await f.text();e.target.value='';$('#restore').click()});
+
+/* ---------- shell ---------- */
+let view='study';
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400)}
+function ask(t){return new Promise(r=>{$('#mText').textContent=t;$('#modal').classList.add('on');const done=v=>{$('#modal').classList.remove('on');$('#mOk').onclick=$('#mNo').onclick=null;r(v)};$('#mOk').onclick=()=>done(true);$('#mNo').onclick=()=>done(false);$('#mOk').focus()})}
+function route(){
+  const h=location.hash.slice(1);view=['study','overview','deck','import','prefs'].includes(h)?h:'study';
+  $$('main>section').forEach(s=>s.classList.toggle('on',s.id==='v-'+view));
+  $$('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+view));
+  renderView();
+}
+function renderView(){({study:renderStudy,overview:renderOverview,deck:renderDeck,import:renderResults,prefs:renderPrefs})[view]()}
+function renderAll(){if(view==='study'&&flipped)return;renderView()}
+addEventListener('hashchange',()=>{flipped=view==='study'?flipped:false;route()});
+setInterval(()=>{if(view==='study'&&!flipped&&!cram&&!cur)renderStudy()},60000);
+
+function start(d){
+  if(d&&Array.isArray(d.extracted)){extracted=d.extracted;srcName=d.srcName||''}
+  window.claude?.hot?.snapshot?.(()=>({extracted,srcName}));
+  route();syncNote();
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
